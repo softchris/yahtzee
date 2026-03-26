@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Yahtzee!</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --surface2: #0f3460;
+    --accent: #e94560;
+    --accent2: #ff6b6b;
+    --gold: #f5c518;
+    --text: #eee;
+    --text-dim: #8892a4;
+    --green: #2ecc71;
+    --dice-bg: #fffdf7;
+    --dice-dot: #1a1a2e;
+    --held-border: var(--gold);
+    --radius: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  header {
+    text-align: center;
+    padding: 12px 0 4px;
+    width: 100%;
+  }
+  header h1 {
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: 2px;
+    background: linear-gradient(135deg, var(--accent), var(--gold));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .round-info {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .game-container {
+    width: 100%;
+    max-width: 420px;
+    padding: 0 12px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+
+  /* Setup screen */
+  .setup-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 40px 20px;
+    min-height: 70dvh;
+  }
+  .setup-screen h2 {
+    font-size: 1.4rem;
+    color: var(--text);
+  }
+  .setup-screen label {
+    font-size: 0.95rem;
+    color: var(--text-dim);
+  }
+  .player-count-picker {
+    display: flex;
+    gap: 10px;
+  }
+  .player-count-picker button {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: 2px solid var(--surface2);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 1.3rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .player-count-picker button.selected {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 0 16px rgba(233, 69, 96, 0.4);
+  }
+  .player-count-picker button:active { transform: scale(0.92); }
+  .player-names-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 280px;
+  }
+  .player-names-list input {
+    background: var(--surface);
+    border: 2px solid var(--surface2);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .player-names-list input:focus { border-color: var(--accent); }
+  .player-names-list input::placeholder { color: var(--text-dim); }
+  .btn-start {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    border: none;
+    padding: 14px 48px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    border-radius: 50px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: opacity 0.2s, transform 0.1s;
+    margin-top: 8px;
+  }
+  .btn-start:active { transform: scale(0.96); }
+
+  /* Current player banner */
+  .current-player-banner {
+    background: var(--surface2);
+    border-radius: var(--radius);
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .current-player-name {
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .player-color-dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+  .player-scores-bar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .player-score-chip {
+    font-size: 0.7rem;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: var(--surface);
+    color: var(--text-dim);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .player-score-chip.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  /* Dice area */
+  .dice-section {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 14px 10px 10px;
+  }
+  .dice-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .die-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .die {
+    width: 56px;
+    height: 56px;
+    background: var(--dice-bg);
+    border-radius: 10px;
+    cursor: pointer;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    padding: 8px;
+    gap: 2px;
+    border: 3px solid transparent;
+    transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
+    position: relative;
+  }
+  .die.held {
+    border-color: var(--held-border);
+    box-shadow: 0 0 12px rgba(245, 197, 24, 0.4);
+  }
+  .die:active { transform: scale(0.93); }
+  .die.rolling { animation: diceShake 0.4s ease-in-out; }
+  @keyframes diceShake {
+    0%   { transform: rotate(0deg) scale(1); }
+    20%  { transform: rotate(-15deg) scale(0.9); }
+    40%  { transform: rotate(12deg) scale(1.05); }
+    60%  { transform: rotate(-8deg) scale(0.95); }
+    80%  { transform: rotate(5deg) scale(1.02); }
+    100% { transform: rotate(0deg) scale(1); }
+  }
+
+  .dot {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: transparent;
+  }
+  .dot.show { background: var(--dice-dot); }
+
+  .hold-label {
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--gold);
+    font-weight: 700;
+    height: 14px;
+    visibility: hidden;
+  }
+  .die.held + .hold-label,
+  .die.held ~ .hold-label { visibility: visible; }
+  .die-wrapper:has(.die.held) .hold-label { visibility: visible; }
+
+  .roll-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+  .btn-roll {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    border: none;
+    padding: 12px 36px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    border-radius: 50px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn-roll:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .btn-roll:active:not(:disabled) { transform: scale(0.96); }
+  .rolls-left {
+    display: flex;
+    gap: 5px;
+  }
+  .roll-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    transition: background 0.3s;
+  }
+  .roll-dot.used { background: var(--accent); }
+
+  /* Scorecard */
+  .scorecard {
+    background: var(--surface);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .score-header {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--surface2);
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+  .score-section-label {
+    padding: 6px 14px;
+    background: rgba(255,255,255,0.04);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    font-weight: 600;
+  }
+  .score-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    transition: background 0.15s;
+    min-height: 40px;
+  }
+  .score-row:last-child { border-bottom: none; }
+  .score-row.clickable { cursor: pointer; }
+  .score-row.clickable:hover,
+  .score-row.clickable:active {
+    background: rgba(233, 69, 96, 0.12);
+  }
+  .score-row.scored { opacity: 0.7; }
+  .score-row.bonus-row {
+    background: rgba(245, 197, 24, 0.08);
+  }
+  .score-row.total-row {
+    background: var(--surface2);
+    font-weight: 700;
+    font-size: 1rem;
+  }
+  .score-name {
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .score-name .icon { font-size: 1rem; }
+  .score-value {
+    font-weight: 700;
+    font-size: 0.95rem;
+    min-width: 28px;
+    text-align: right;
+  }
+  .score-value.preview {
+    color: var(--accent2);
+    opacity: 0.8;
+  }
+  .score-value.zero-preview {
+    color: var(--text-dim);
+    opacity: 0.5;
+  }
+
+  /* New game */
+  .btn-new-game {
+    background: var(--surface2);
+    color: var(--text);
+    border: 2px solid var(--accent);
+    padding: 10px 28px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    border-radius: 50px;
+    cursor: pointer;
+    margin: 4px auto 10px;
+    display: block;
+    transition: background 0.2s;
+  }
+  .btn-new-game:hover { background: var(--accent); }
+
+  /* Overlays */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+
+  .game-over-card {
+    background: var(--surface);
+    border-radius: 20px;
+    padding: 32px 24px;
+    text-align: center;
+    max-width: 340px;
+    width: 90%;
+    transform: scale(0.8);
+    transition: transform 0.4s;
+  }
+  .overlay.show .game-over-card { transform: scale(1); }
+  .game-over-card h2 {
+    font-size: 1.8rem;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--gold), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .game-over-card .final-score {
+    font-size: 2.6rem;
+    font-weight: 800;
+    margin: 8px 0;
+    color: var(--gold);
+  }
+  .game-over-card p { color: var(--text-dim); margin-bottom: 16px; }
+  .game-over-card button {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    border: none;
+    padding: 12px 40px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    border-radius: 50px;
+    cursor: pointer;
+  }
+
+  /* Scoreboard in game-over */
+  .final-scoreboard {
+    margin: 12px 0 18px;
+    width: 100%;
+  }
+  .final-scoreboard-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 16px;
+    border-radius: 10px;
+    margin-bottom: 6px;
+    background: var(--surface2);
+    font-size: 0.95rem;
+  }
+  .final-scoreboard-row.winner {
+    background: linear-gradient(135deg, rgba(245,197,24,0.25), rgba(233,69,96,0.18));
+    border: 1px solid var(--gold);
+  }
+  .final-scoreboard-row .rank { margin-right: 8px; font-size: 1.1rem; }
+  .final-scoreboard-row .fname { font-weight: 600; }
+  .final-scoreboard-row .fscore { font-weight: 800; color: var(--gold); }
+
+  /* Turn transition overlay */
+  .turn-card {
+    background: var(--surface);
+    border-radius: 20px;
+    padding: 36px 28px;
+    text-align: center;
+    max-width: 320px;
+    width: 90%;
+    transform: scale(0.8);
+    transition: transform 0.4s;
+  }
+  .overlay.show .turn-card { transform: scale(1); }
+  .turn-card h2 {
+    font-size: 1.2rem;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    font-weight: 400;
+  }
+  .turn-card .turn-player-name {
+    font-size: 1.8rem;
+    font-weight: 800;
+    margin: 8px 0 20px;
+    background: linear-gradient(135deg, var(--accent), var(--gold));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .turn-card button {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    border: none;
+    padding: 14px 44px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    border-radius: 50px;
+    cursor: pointer;
+  }
+
+  /* Toast notification */
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-80px);
+    background: var(--gold);
+    color: #1a1a2e;
+    padding: 10px 24px;
+    border-radius: 50px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    z-index: 200;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .hidden { display: none !important; }
+
+  @media (min-width: 500px) {
+    .die { width: 64px; height: 64px; padding: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎲 YAHTZEE</h1>
+  <div class="round-info" id="roundInfo"></div>
+</header>
+
+<!-- Setup Screen -->
+<div class="game-container" id="setupContainer">
+  <div class="setup-screen">
+    <h2>How many players?</h2>
+    <div class="player-count-picker" id="countPicker"></div>
+    <div class="player-names-list" id="namesList"></div>
+    <button class="btn-start" id="btnStart" onclick="startGame()">Start Game 🎲</button>
+  </div>
+</div>
+
+<!-- Game Screen -->
+<div class="game-container hidden" id="gameContainer">
+  <!-- Player banner -->
+  <div class="current-player-banner" id="playerBanner">
+    <span class="current-player-name" id="currentPlayerName"></span>
+    <div class="player-scores-bar" id="scoresBar"></div>
+  </div>
+
+  <!-- Dice -->
+  <div class="dice-section">
+    <div class="dice-row" id="diceRow"></div>
+    <div class="roll-controls">
+      <div class="rolls-left" id="rollDots"></div>
+      <button class="btn-roll" id="btnRoll" onclick="rollDice()">Roll Dice</button>
+    </div>
+  </div>
+
+  <!-- Scorecard -->
+  <div class="scorecard" id="scorecard"></div>
+
+  <button class="btn-new-game" onclick="newGame()">New Game</button>
+</div>
+
+<!-- Turn Transition Overlay -->
+<div class="overlay" id="turnOverlay">
+  <div class="turn-card">
+    <h2>Pass the device to</h2>
+    <div class="turn-player-name" id="turnPlayerName"></div>
+    <button onclick="dismissTurnOverlay()">I'm Ready!</button>
+  </div>
+</div>
+
+<!-- Game Over Overlay -->
+<div class="overlay" id="overlay">
+  <div class="game-over-card">
+    <h2>Game Over!</h2>
+    <div id="finalScoreboard" class="final-scoreboard"></div>
+    <button onclick="newGame()">Play Again</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PLAYER_COLORS = ['#e94560','#3498db','#2ecc71','#f39c12','#9b59b6','#1abc9c'];
+
+const CATEGORIES = [
+  { id: 'ones',   name: 'Ones',   icon: '⚀', section: 'upper', fn: d => sumOf(d, 1) },
+  { id: 'twos',   name: 'Twos',   icon: '⚁', section: 'upper', fn: d => sumOf(d, 2) },
+  { id: 'threes', name: 'Threes', icon: '⚂', section: 'upper', fn: d => sumOf(d, 3) },
+  { id: 'fours',  name: 'Fours',  icon: '⚃', section: 'upper', fn: d => sumOf(d, 4) },
+  { id: 'fives',  name: 'Fives',  icon: '⚄', section: 'upper', fn: d => sumOf(d, 5) },
+  { id: 'sixes',  name: 'Sixes',  icon: '⚅', section: 'upper', fn: d => sumOf(d, 6) },
+  { id: 'threeOfKind', name: '3 of a Kind', icon: '🔷', section: 'lower', fn: d => nOfAKind(d, 3) },
+  { id: 'fourOfKind',  name: '4 of a Kind', icon: '🔶', section: 'lower', fn: d => nOfAKind(d, 4) },
+  { id: 'fullHouse',   name: 'Full House',  icon: '🏠', section: 'lower', fn: d => fullHouse(d) },
+  { id: 'smStraight',  name: 'Sm. Straight', icon: '📏', section: 'lower', fn: d => smallStraight(d) },
+  { id: 'lgStraight',  name: 'Lg. Straight', icon: '📐', section: 'lower', fn: d => largeStraight(d) },
+  { id: 'yahtzee',     name: 'YAHTZEE',      icon: '🌟', section: 'lower', fn: d => yahtzee(d) },
+  { id: 'chance',      name: 'Chance',       icon: '🎯', section: 'lower', fn: d => d.reduce((a,b) => a+b, 0) },
+];
+
+// Scoring helpers
+function sumOf(dice, n) { return dice.filter(d => d === n).reduce((a,b) => a+b, 0); }
+function counts(dice) { const c = [0,0,0,0,0,0,0]; dice.forEach(d => c[d]++); return c; }
+function nOfAKind(dice, n) { return counts(dice).some(v => v >= n) ? dice.reduce((a,b) => a+b, 0) : 0; }
+function fullHouse(dice) { const c = counts(dice).filter(v => v > 0); return (c.includes(3) && c.includes(2)) ? 25 : 0; }
+function smallStraight(dice) { const s = [...new Set(dice)].sort().join(''); return (s.includes('1234') || s.includes('2345') || s.includes('3456')) ? 30 : 0; }
+function largeStraight(dice) { const s = [...new Set(dice)].sort().join(''); return (s === '12345' || s === '23456') ? 40 : 0; }
+function yahtzee(dice) { return counts(dice).includes(5) ? 50 : 0; }
+
+function getPlayerTotal(p) {
+  const upperSum = CATEGORIES.filter(c => c.section === 'upper')
+    .reduce((sum, c) => sum + (p.scores[c.id] || 0), 0);
+  const upperBonus = upperSum >= 63 ? 35 : 0;
+  const scored = Object.values(p.scores).reduce((a, b) => a + b, 0);
+  return scored + upperBonus + (p.yahtzeeBonusCount * 100);
+}
+
+// Game state
+let players = [];
+let currentPlayerIdx = 0;
+let dice = [0,0,0,0,0];
+let held = [false,false,false,false,false];
+let rollsLeft = 3;
+let round = 1;
+let selectedCount = 2;
+
+// ── Setup ──
+function initSetup() {
+  const picker = document.getElementById('countPicker');
+  picker.innerHTML = '';
+  for (let n = 1; n <= 6; n++) {
+    const btn = document.createElement('button');
+    btn.textContent = n;
+    btn.className = n === selectedCount ? 'selected' : '';
+    btn.addEventListener('click', () => pickCount(n));
+    picker.appendChild(btn);
+  }
+  renderNameInputs();
+}
+
+function pickCount(n) {
+  selectedCount = n;
+  document.querySelectorAll('.player-count-picker button').forEach((b, i) => {
+    b.classList.toggle('selected', i + 1 === n);
+  });
+  renderNameInputs();
+}
+
+function renderNameInputs() {
+  const list = document.getElementById('namesList');
+  list.innerHTML = '';
+  for (let i = 0; i < selectedCount; i++) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = `Player ${i + 1}`;
+    input.id = `pname-${i}`;
+    input.maxLength = 16;
+    list.appendChild(input);
+  }
+}
+
+function startGame() {
+  players = [];
+  for (let i = 0; i < selectedCount; i++) {
+    const input = document.getElementById(`pname-${i}`);
+    const name = (input.value.trim()) || `Player ${i + 1}`;
+    players.push({ name, color: PLAYER_COLORS[i], scores: {}, yahtzeeBonusCount: 0 });
+  }
+  currentPlayerIdx = 0;
+  round = 1;
+  dice = [0,0,0,0,0];
+  held = [false,false,false,false,false];
+  rollsLeft = 3;
+
+  document.getElementById('setupContainer').classList.add('hidden');
+  document.getElementById('gameContainer').classList.remove('hidden');
+
+  buildDice();
+  buildScorecard();
+  updateAll();
+}
+
+// ── Dice ──
+const DOT_PATTERNS = { 0:[], 1:[4], 2:[2,6], 3:[2,4,6], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8] };
+
+function buildDice() {
+  const row = document.getElementById('diceRow');
+  row.innerHTML = '';
+  for (let i = 0; i < 5; i++) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'die-wrapper';
+    const die = document.createElement('div');
+    die.className = 'die'; die.id = `die-${i}`;
+    die.addEventListener('click', () => toggleHold(i));
+    for (let d = 0; d < 9; d++) { const dot = document.createElement('div'); dot.className = 'dot'; die.appendChild(dot); }
+    const label = document.createElement('div'); label.className = 'hold-label'; label.textContent = 'HOLD';
+    wrapper.appendChild(die); wrapper.appendChild(label); row.appendChild(wrapper);
+  }
+  renderDice();
+}
+
+function renderDice() {
+  for (let i = 0; i < 5; i++) {
+    const die = document.getElementById(`die-${i}`);
+    const dots = die.querySelectorAll('.dot');
+    const pattern = DOT_PATTERNS[dice[i]] || [];
+    dots.forEach((dot, idx) => dot.classList.toggle('show', pattern.includes(idx)));
+    die.classList.toggle('held', held[i]);
+  }
+}
+
+function toggleHold(i) {
+  if (rollsLeft === 3 || rollsLeft < 0) return;
+  held[i] = !held[i];
+  renderDice();
+}
+
+function rollDice() {
+  if (rollsLeft <= 0) return;
+  rollsLeft--;
+  for (let i = 0; i < 5; i++) {
+    if (!held[i]) {
+      const die = document.getElementById(`die-${i}`);
+      die.classList.add('rolling');
+      setTimeout(() => die.classList.remove('rolling'), 400);
+    }
+  }
+  setTimeout(() => {
+    for (let i = 0; i < 5; i++) { if (!held[i]) dice[i] = Math.floor(Math.random() * 6) + 1; }
+    renderDice(); updateRollDots(); renderScorecard(); updateRollButton();
+  }, 150);
+}
+
+// ── UI helpers ──
+function updateAll() {
+  updatePlayerBanner();
+  updateRollDots();
+  updateRollButton();
+  updateRoundInfo();
+  renderScorecard();
+  renderDice();
+}
+
+function updatePlayerBanner() {
+  const p = players[currentPlayerIdx];
+  const nameEl = document.getElementById('currentPlayerName');
+  nameEl.innerHTML = `<span class="player-color-dot" style="background:${p.color}"></span>${p.name}`;
+
+  const bar = document.getElementById('scoresBar');
+  bar.innerHTML = '';
+  players.forEach((pl, i) => {
+    const chip = document.createElement('span');
+    chip.className = 'player-score-chip' + (i === currentPlayerIdx ? ' active' : '');
+    chip.style.borderLeft = `3px solid ${pl.color}`;
+    chip.textContent = `${pl.name}: ${getPlayerTotal(pl)}`;
+    bar.appendChild(chip);
+  });
+}
+
+function updateRollDots() {
+  const container = document.getElementById('rollDots');
+  container.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'roll-dot' + (i >= rollsLeft ? ' used' : '');
+    container.appendChild(dot);
+  }
+}
+
+function updateRollButton() {
+  const btn = document.getElementById('btnRoll');
+  btn.disabled = rollsLeft <= 0;
+  btn.textContent = rollsLeft === 3 ? 'Roll Dice' : `Roll (${rollsLeft} left)`;
+}
+
+function updateRoundInfo() {
+  const totalTurns = players.length * 13;
+  const completedTurns = players.reduce((sum, p) => sum + Object.keys(p.scores).length, 0);
+  round = Math.floor(completedTurns / players.length) + 1;
+  document.getElementById('roundInfo').textContent = `Round ${Math.min(round, 13)} of 13`;
+}
+
+// ── Scorecard ──
+function buildScorecard() {
+  const card = document.getElementById('scorecard');
+  const p = players[currentPlayerIdx];
+  card.innerHTML = '';
+  card.innerHTML += `<div class="score-header"><span>Category</span><span>Score</span></div>`;
+  card.innerHTML += `<div class="score-section-label">Upper Section</div>`;
+  CATEGORIES.filter(c => c.section === 'upper').forEach(cat => { card.innerHTML += scoreRowHTML(cat, p); });
+  card.innerHTML += `<div class="score-row bonus-row" id="row-upperBonus">
+    <span class="score-name"><span class="icon">✨</span> Upper Bonus</span>
+    <span class="score-value" id="val-upperBonus">0 / 63</span></div>`;
+  card.innerHTML += `<div class="score-section-label">Lower Section</div>`;
+  CATEGORIES.filter(c => c.section === 'lower').forEach(cat => { card.innerHTML += scoreRowHTML(cat, p); });
+  card.innerHTML += `<div class="score-row bonus-row" id="row-yahtzeeBonus">
+    <span class="score-name"><span class="icon">⭐</span> Yahtzee Bonus</span>
+    <span class="score-value" id="val-yahtzeeBonus">—</span></div>`;
+  card.innerHTML += `<div class="score-row total-row">
+    <span class="score-name">Total</span>
+    <span class="score-value" id="val-grandTotal">0</span></div>`;
+  CATEGORIES.forEach(cat => {
+    const row = document.getElementById(`row-${cat.id}`);
+    if (row) row.addEventListener('click', () => selectCategory(cat.id));
+  });
+}
+
+function scoreRowHTML(cat, p) {
+  return `<div class="score-row clickable" id="row-${cat.id}" data-cat="${cat.id}">
+    <span class="score-name"><span class="icon">${cat.icon}</span> ${cat.name}</span>
+    <span class="score-value" id="val-${cat.id}">—</span></div>`;
+}
+
+function renderScorecard() {
+  const p = players[currentPlayerIdx];
+  CATEGORIES.forEach(cat => {
+    const valEl = document.getElementById(`val-${cat.id}`);
+    const rowEl = document.getElementById(`row-${cat.id}`);
+    if (!valEl || !rowEl) return;
+    if (p.scores[cat.id] !== undefined) {
+      valEl.textContent = p.scores[cat.id];
+      valEl.className = 'score-value';
+      rowEl.classList.add('scored');
+      rowEl.classList.remove('clickable');
+    } else if (rollsLeft < 3) {
+      const preview = cat.fn(dice);
+      valEl.textContent = preview;
+      valEl.className = 'score-value ' + (preview > 0 ? 'preview' : 'zero-preview');
+      rowEl.classList.remove('scored');
+      rowEl.classList.add('clickable');
+    } else {
+      valEl.textContent = '—';
+      valEl.className = 'score-value';
+      rowEl.classList.remove('scored', 'clickable');
+    }
+  });
+
+  const upperSum = CATEGORIES.filter(c => c.section === 'upper')
+    .reduce((sum, c) => sum + (p.scores[c.id] || 0), 0);
+  const upperBonus = upperSum >= 63 ? 35 : 0;
+  document.getElementById('val-upperBonus').textContent = upperBonus ? `+35 ✓` : `${upperSum} / 63`;
+  document.getElementById('val-yahtzeeBonus').textContent = p.yahtzeeBonusCount > 0 ? `+${p.yahtzeeBonusCount * 100}` : '—';
+  document.getElementById('val-grandTotal').textContent = getPlayerTotal(p);
+}
+
+function selectCategory(catId) {
+  const p = players[currentPlayerIdx];
+  if (p.scores[catId] !== undefined) return;
+  if (rollsLeft === 3) return;
+
+  const cat = CATEGORIES.find(c => c.id === catId);
+  const value = cat.fn(dice);
+
+  if (catId !== 'yahtzee' && yahtzee(dice) && p.scores['yahtzee'] === 50) {
+    p.yahtzeeBonusCount++;
+    showToast(`YAHTZEE BONUS for ${p.name}! +100 🎉`);
+  }
+  p.scores[catId] = value;
+  if (value === 50 && catId === 'yahtzee') showToast(`${p.name} got YAHTZEE! 🌟`);
+
+  // Reset dice for next turn
+  rollsLeft = 3;
+  held = [false,false,false,false,false];
+  dice = [0,0,0,0,0];
+
+  // Check if game is completely over
+  const allDone = players.every(pl => Object.keys(pl.scores).length === 13);
+  if (allDone) {
+    renderScorecard();
+    updatePlayerBanner();
+    endGame();
+    return;
+  }
+
+  // Advance to next player
+  currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+
+  // Rebuild scorecard for new player
+  buildScorecard();
+  updateAll();
+
+  // Show turn transition if more than 1 player
+  if (players.length > 1) {
+    showTurnOverlay();
+  }
+}
+
+// ── Turn transition ──
+function showTurnOverlay() {
+  const p = players[currentPlayerIdx];
+  document.getElementById('turnPlayerName').innerHTML =
+    `<span class="player-color-dot" style="background:${p.color};width:16px;height:16px;display:inline-block;border-radius:50%;vertical-align:middle;margin-right:8px"></span>${p.name}`;
+  document.getElementById('turnOverlay').classList.add('show');
+}
+
+function dismissTurnOverlay() {
+  document.getElementById('turnOverlay').classList.remove('show');
+}
+
+// ── Game Over ──
+function endGame() {
+  const sorted = [...players].map(p => ({ name: p.name, color: p.color, total: getPlayerTotal(p) }))
+    .sort((a, b) => b.total - a.total);
+  const medals = ['🥇','🥈','🥉'];
+
+  const board = document.getElementById('finalScoreboard');
+  board.innerHTML = '';
+  sorted.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.className = 'final-scoreboard-row' + (i === 0 ? ' winner' : '');
+    row.innerHTML = `
+      <span><span class="rank">${medals[i] || `#${i+1}`}</span>
+      <span class="player-color-dot" style="background:${p.color}"></span>
+      <span class="fname">${p.name}</span></span>
+      <span class="fscore">${p.total}</span>`;
+    board.appendChild(row);
+  });
+
+  setTimeout(() => document.getElementById('overlay').classList.add('show'), 500);
+}
+
+function newGame() {
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('turnOverlay').classList.remove('show');
+  document.getElementById('gameContainer').classList.add('hidden');
+  document.getElementById('setupContainer').classList.remove('hidden');
+  initSetup();
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+// Boot
+initSetup();
+</script>
+</body>
+</html>
